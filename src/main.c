@@ -1,47 +1,72 @@
 /*
- * GB Dash CE - launcher
- *   [2nd]   : Module 1 timing test
- *   [enter] : Module 2 shim demo
- *   [clear] : quit
- * Each test ends the program when you press [clear].
+ * GB Dash CE - DIAGNOSTIC main.c (temporary, replaces src/main.c)
+ *
+ * Goal: find out exactly which step crashes the calculator. Each step prints
+ * one line on screen. The LAST line you see before the crash tells us where.
+ * Nothing here uses the shim or the tests.
  */
 #include <graphx.h>
 #include <keypadc.h>
-#include <stdbool.h>
-#include "tests.h"
+#include <stdint.h>
 
-static bool any_key(void)
+/* crude pause, roughly 1-2 seconds; no timers involved on purpose */
+static void wait_a_bit(void)
 {
-    kb_Scan();
+    volatile uint32_t i;
+    for (i = 0; i < 2500000UL; i++) { }
+}
+
+static int any_key_down(void)
+{
     return (kb_Data[1] | kb_Data[2] | kb_Data[3] | kb_Data[4] |
             kb_Data[5] | kb_Data[6] | kb_Data[7]) != 0;
 }
 
-int main(void)
+static void text_setup(void)
 {
-    int choice = 0;
-
-    gfx_Begin();
     gfx_SetTextFGColor(255);
     gfx_SetTextBGColor(0);
     gfx_SetTextTransparentColor(254);
     gfx_FillScreen(0);
-    gfx_PrintStringXY("GB DASH CE", 4, 4);
-    gfx_PrintStringXY("2ND   : MODULE 1  TIMING TEST", 4, 24);
-    gfx_PrintStringXY("ENTER : MODULE 2  SHIM DEMO", 4, 36);
-    gfx_PrintStringXY("CLEAR : QUIT", 4, 48);
+}
 
-    while (any_key()) { }                       /* wait for release first */
-    while (!choice) {
-        kb_Scan();
-        if (kb_Data[6] & kb_Clear) break;
-        if (kb_Data[1] & kb_2nd) choice = 1;
-        else if (kb_Data[6] & kb_Enter) choice = 2;
-    }
+int main(void)
+{
+    uint8_t i;
+
+    gfx_Begin();
+    text_setup();
+    gfx_PrintStringXY("A: gfx_Begin OK", 4, 4);
+    wait_a_bit();
+
+    gfx_PrintStringXY("B: kb_Scan x100 ...", 4, 16);
+    for (i = 0; i < 100; i++) kb_Scan();
+    gfx_PrintStringXY("B: kb_Scan OK", 4, 28);
+    wait_a_bit();
+
+    gfx_PrintStringXY("C: PRESS ANY KEY NOW", 4, 40);
+    do { kb_Scan(); } while (!any_key_down());
+    gfx_PrintStringXY("C: key seen. group1=", 4, 52);
+    gfx_PrintUInt(kb_Data[1], 3);
+    gfx_PrintString(" group6=");
+    gfx_PrintUInt(kb_Data[6], 3);
+    wait_a_bit();
+
+    gfx_PrintStringXY("D: release all keys ...", 4, 64);
+    do { kb_Scan(); } while (any_key_down());
+    gfx_PrintStringXY("D: keys released OK", 4, 76);
+    wait_a_bit();
+
+    gfx_PrintStringXY("E: next: gfx_End then gfx_Begin", 4, 88);
+    wait_a_bit();
     gfx_End();
+    gfx_Begin();
+    text_setup();
+    gfx_PrintStringXY("F: gfx_End + gfx_Begin OK", 4, 4);
+    wait_a_bit();
 
-    while (any_key()) { }
-    if (choice == 1) run_timing_test();
-    else if (choice == 2) run_shim_demo();
+    gfx_PrintStringXY("G: next: gfx_End and return", 4, 16);
+    wait_a_bit();
+    gfx_End();
     return 0;
 }
