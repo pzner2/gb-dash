@@ -1,0 +1,4 @@
+bin/
+obj/
+build.log
+.DS_Store
