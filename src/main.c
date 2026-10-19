@@ -12,6 +12,7 @@
  */
 #include <graphx.h>
 #include <keypadc.h>
+#include <sys/timers.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include "tests.h"
@@ -23,11 +24,15 @@ static bool any_key(void)
             kb_Data[5] | kb_Data[6] | kb_Data[7]) != 0;
 }
 
-/* crude pause, about 1 second */
+/* pause of exactly 1 second, using hardware timer 2 (32768 ticks per second) */
 static void short_pause(void)
 {
-    volatile uint32_t i;
-    for (i = 0; i < 1200000UL; i++) { }
+    uint32_t t0;
+    timer_Set(2, 0);
+    timer_Enable(2, TIMER_32K, TIMER_NOINT, TIMER_UP);
+    t0 = timer_Get(2);
+    while ((uint32_t)(timer_Get(2) - t0) < 32768UL) { }
+    timer_Disable(2);
 }
 
 int main(void)

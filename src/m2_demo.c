@@ -243,15 +243,19 @@ static void sky_colour(void)
 void run_shim_demo(void)
 {
     gb_init();
+    gb_dbg("S1 gb_init returned");
 
     set_bkg_data(0, NUM_BG_TILES, &bg_tiles[0][0]);
     set_sprite_data(0, NUM_SPR_TILES, &spr_tiles[0][0]);
     set_sprite_data(ALT_TILE, 1, alt_tile);
     set_bkg_palette(0, 6, &bkg_pals[0][0]);
     set_sprite_palette(0, 2, &spr_pals[0][0]);
+    gb_dbg("S2 tiles+palettes loaded");
 
     build_scene();
+    gb_dbg("S3 scene built");
     init_sprites();
+    gb_dbg("S4 sprites ready");
     move_win(7 + 96, 0);
     cube_y = (int16_t)(CUBE_GROUND_Y << 8);
     place_cube();
@@ -263,6 +267,7 @@ void run_shim_demo(void)
     SHOW_BKG; SHOW_SPRITES; DISPLAY_ON;
     gb_overlay_hook = hud;
     sec_t0 = gb_ticks();
+    gb_dbg("S5 entering main loop");
 
     for (;;) {
         uint8_t pad = joypad();
@@ -304,6 +309,7 @@ void run_shim_demo(void)
         tick++;
         sky_colour();
         vsync();
+        if (tick == 1) gb_dbg("S6 first vsync returned");
 
         if (gb_ticks() - sec_t0 >= 32768UL) {
             hud_fps = (unsigned)(gb_stats.rendered - last_rendered);

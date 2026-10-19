@@ -60,6 +60,31 @@ static uint32_t due;                         /* ideal time this vsync() returns 
 static uint8_t due_rem;
 static uint8_t skip_run;
 
+/* ---- DEBUG (temporary): print a line on the VISIBLE screen, then pause ~0.6 s ---- */
+static uint8_t dbg_y = 4;
+void gb_dbg(const char *msg)
+{
+    uint8_t prev_draw = gfx_GetDraw();
+    uint8_t old_fg, old_bg, old_tr;
+    uint32_t t0;
+
+    gfx_SetDraw(gfx_screen);
+    old_fg = gfx_SetTextFGColor(255);
+    old_bg = gfx_SetTextBGColor(0);
+    old_tr = gfx_SetTextTransparentColor(252);
+    gfx_PrintStringXY(msg, 4, dbg_y);
+    gfx_SetTextFGColor(old_fg);
+    gfx_SetTextBGColor(old_bg);
+    gfx_SetTextTransparentColor(old_tr);
+    gfx_SetDraw(prev_draw);
+    dbg_y = (uint8_t)(dbg_y + 10);
+    if (dbg_y > 230) dbg_y = 4;
+    t0 = timer_Get(2);
+    while ((uint32_t)(timer_Get(2) - t0) < 20000UL) { }
+}
+/* only during the very first drawn frame */
+#define DBG1(msg) do { if (gb_stats.rendered <= 1) gb_dbg(msg); } while (0)
+
 /* BG tile n -> memory slot. With LCDC bit 4 clear (GBDK default),
  * tiles 0-127 live at 0x9000 (slots 256-383) and 128-255 at 0x8800
  * (slots 128-255), which sprites also use as their tiles 128-255. */
@@ -361,6 +386,7 @@ static void render_frame(void)
     gfx_Wait();                       /* back buffer is free from here */
     t0 = timer_Get(2);
     apply_palettes();
+    DBG1("R1 palettes applied");
     out = (uint8_t *)gfx_vbuffer + GB_ORIGIN_Y * STRIDE + GB_ORIGIN_X;
 
     if (!(gb_lcdc & LCDC_ON)) {
@@ -379,9 +405,12 @@ static void render_frame(void)
         if (gb_lcdc & LCDC_OBJ) draw_sprites(out);
     }
 
+    DBG1("R2 background+sprites drawn");
     if (gb_overlay_hook) gb_overlay_hook();
+    DBG1("R3 overlay hook ok");
     gb_stats.render_ticks = timer_Get(2) - t0;
     gfx_SwapDraw();                   /* queued; the next draw call waits for it */
+    DBG1("R4 swap queued");
 }
 
 /* ------------------------------------------------------------------ */
@@ -483,18 +512,23 @@ void vsync(void)
 /* ------------------------------------------------------------------ */
 void gb_init(void)
 {
-    uint8_t p, c;
+    uint8_t p;
 
     gfx_Begin();
     gfx_SetDrawBuffer();
+    timer_Set(2, 0);
+    timer_Enable(2, TIMER_32K, TIMER_NOINT, TIMER_UP);
+    gb_dbg("I1 gfx_Begin + timer ok");
 
     gfx_palette[GB_COL_WHITE] = gfx_RGBTo1555(255, 255, 255);
     gfx_palette[GB_COL_BLACK] = gfx_RGBTo1555(0, 0, 0);
+    gb_dbg("I2 palette write ok");
     gfx_SetTextFGColor(255);                 /* default palette: 255 = white */
     gfx_SetTextBGColor(GB_COL_BLACK);
     gfx_SetTextTransparentColor(252);        /* default is 255 = our text colour */
 
     memset(tile_px, 0, sizeof tile_px);
+    gb_dbg("I3 memset 24KB ok");
     memset(bkg_map, 0, sizeof bkg_map);
     memset(bkg_attr, 0, sizeof bkg_attr);
     memset(win_map, 0, sizeof win_map);
@@ -517,8 +551,8 @@ void gb_init(void)
         bkg_pal[p][2] = obj_pal[p][2] = RGB(10, 10, 10);
         bkg_pal[p][3] = obj_pal[p][3] = RGB(0, 0, 0);
     }
-    (void)c;
     bkg_pal_dirty = obj_pal_dirty = 0xFF;
+    gb_dbg("I4 state reset ok");
 
     /* Self-test: is the buffer really 320 bytes per row? */
     gfx_FillScreen(GB_COL_BLACK);
@@ -526,16 +560,17 @@ void gb_init(void)
     gfx_SetPixel(5, 3);
     gfx_Wait();
     gb_layout_ok = (((uint8_t *)gfx_vbuffer)[3 * STRIDE + 5] == 77);
+    gb_dbg(gb_layout_ok ? "I5 buffer layout OK" : "I5 buffer layout BAD");
 
     /* Black border in both buffers; later frames only touch the 160x144 area. */
     gfx_FillScreen(GB_COL_BLACK);
     gfx_SwapDraw();
     gfx_FillScreen(GB_COL_BLACK);
+    gb_dbg("I6 border + swap ok");
 
-    timer_Set(2, 0);
-    timer_Enable(2, TIMER_32K, TIMER_NOINT, TIMER_UP);
     due = timer_Get(2) + (uint32_t)FRAME_TICKS;
     due_rem = FRAME_REM;
+    gb_dbg("I7 gb_init done");
 }
 
 void gb_exit(void)

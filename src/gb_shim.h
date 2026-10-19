@@ -94,6 +94,7 @@ void gb_init(void);           /* gfx_Begin + timer + border + self-test */
 void gb_exit(void);           /* timer off + gfx_End                    */
 void gb_quit(void);           /* gb_exit() then exit(0); [clear] calls this */
 uint32_t gb_ticks(void);      /* 32768 Hz ticks */
+void gb_dbg(const char *msg); /* DEBUG: print a line on the visible screen, pause ~0.6 s */
 
 /* ---- tiles ---- */
 void set_bkg_data(uint8_t first_tile, uint8_t nb_tiles, const uint8_t *data);
